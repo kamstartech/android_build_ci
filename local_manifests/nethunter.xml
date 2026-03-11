@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  NetHunter Local Manifest
+  Overrides upstream LineageOS repos with custom forks containing
+  namespace-isolated Kali NetHunter modifications.
+
+  Usage: Automatically copied to .repo/local_manifests/ during CI build
+  Branch: lineage-22.2-nethunter
+-->
+<manifest>
+  <!-- Remove upstream projects we're replacing -->
+  <remove-project name="LineageOS/android_device_xiaomi_perseus" />
+  <remove-project name="LineageOS/android_kernel_xiaomi_sdm845" />
+  <remove-project name="LineageOS/android_system_core" />
+  <remove-project name="LineageOS/android_frameworks_base" />
+
+  <!-- Custom device tree -->
+  <project
+    path="device/xiaomi/perseus"
+    name="kamstartech/android_device_xiaomi_perseus"
+    remote="github"
+    revision="lineage-22.2-nethunter" />
+
+  <!-- Custom kernel -->
+  <project
+    path="kernel/xiaomi/sdm845"
+    name="kamstartech/android_kernel_xiaomi_sdm845"
+    remote="github"
+    revision="lineage-22.2-nethunter" />
+
+  <!-- Custom system/core -->
+  <project
+    path="system/core"
+    name="kamstartech/android_system_core"
+    remote="github"
+    revision="lineage-22.2-nethunter" />
+
+  <!-- Custom frameworks/base -->
+  <project
+    path="frameworks/base"
+    name="kamstartech/android_frameworks_base"
+    remote="github"
+    revision="lineage-22.2-nethunter" />
+
+  <!-- libhybris for Linux namespace integration -->
+  <project
+    path="external/libhybris"
+    name="kamstartech/android_external_libhybris"
+    remote="github"
+    revision="lineage-22.2-nethunter" />
+</manifest>

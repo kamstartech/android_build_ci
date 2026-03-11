@@ -1,0 +1,99 @@
+env:
+  # Encrypted secrets (set via Cirrus CI web UI):
+  #   RCLONE_CONFIG  - base64-encoded rclone.conf with GDrive OAuth
+  #   GH_TOKEN       - GitHub token for creating releases (optional)
+  DEVICE: "perseus"
+  LUNCH_TARGET: "lineage_perseus-userdebug"
+  LINEAGE_BRANCH: "lineage-22.2"
+  NETHUNTER_BRANCH: "lineage-22.2-nethunter"
+  USE_CCACHE: "1"
+  CCACHE_DIR: "/tmp/ccache"
+  CCACHE_MAXSIZE: "8G"
+  GDRIVE_CCACHE_PATH: "LineageOS-CI/ccache"
+  GDRIVE_BUILDS_PATH: "LineageOS-CI/builds"
+
+task:
+  name: "Build LineageOS 22.2 NetHunter (perseus)"
+  timeout_in: 240m
+
+  container:
+    image: ubuntu:22.04
+    cpu: 8
+    memory: 30G
+
+  install_deps_script:
+    - export DEBIAN_FRONTEND=noninteractive
+    - apt-get update -qq
+    - apt-get install -y -qq
+        bc bison build-essential ccache curl flex g++-multilib
+        gcc-multilib git git-lfs gnupg gperf imagemagick
+        lib32readline-dev lib32z1-dev libelf-dev liblz4-tool
+        libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop
+        pngcrush rsync schedtool squashfs-tools xsltproc
+        zip zlib1g-dev python3 python-is-python3 rclone
+        openjdk-11-jdk repo
+    - git config --global user.name "kamstartech"
+    - git config --global user.email "ci@kamstartech.com"
+    - git config --global color.ui false
+
+  restore_ccache_script:
+    - mkdir -p $CCACHE_DIR
+    - ./scripts/setup-rclone.sh
+    - echo "Restoring ccache from GDrive..."
+    - rclone copy "gdrive:${GDRIVE_CCACHE_PATH}/ccache.tar.zst" /tmp/ -P --stats 30s || true
+    - |
+      if [ -f /tmp/ccache.tar.zst ]; then
+        echo "Extracting ccache..."
+        tar --zstd -xf /tmp/ccache.tar.zst -C /
+        rm /tmp/ccache.tar.zst
+        ccache -s
+      else
+        echo "No ccache found, starting fresh."
+      fi
+
+  repo_init_script:
+    - mkdir -p /tmp/rom
+    - cd /tmp/rom
+    - repo init -q --no-repo-verify --depth=1
+        -u https://github.com/LineageOS/android.git
+        -b ${LINEAGE_BRANCH}
+        -g default,-mips,-darwin,-notdefault
+    - mkdir -p .repo/local_manifests
+    - cp ${CIRRUS_WORKING_DIR}/local_manifests/nethunter.xml .repo/local_manifests/
+
+  repo_sync_script:
+    - cd /tmp/rom
+    - repo sync -c --no-clone-bundle --no-tags
+        --optimized-fetch --prune --force-sync -j8
+
+  build_script:
+    - cd /tmp/rom
+    - source build/envsetup.sh
+    - lunch ${LUNCH_TARGET}
+    - ccache -z
+    - mka bacon -j$(nproc)
+    - ccache -s
+
+  upload_build_script:
+    - cd /tmp/rom/out/target/product/${DEVICE}
+    - |
+      ROM_ZIP=$(ls lineage-*.zip 2>/dev/null | head -1)
+      if [ -z "$ROM_ZIP" ]; then
+        echo "ERROR: No ROM ZIP found!"
+        exit 1
+      fi
+      echo "Built: $ROM_ZIP ($(du -h "$ROM_ZIP" | cut -f1))"
+      # Upload ROM to GDrive
+      rclone copy "$ROM_ZIP" "gdrive:${GDRIVE_BUILDS_PATH}/" -P --stats 30s
+      echo "ROM uploaded to GDrive:${GDRIVE_BUILDS_PATH}/$ROM_ZIP"
+
+  upload_ccache_script:
+    - echo "Compressing ccache..."
+    - tar --zstd -cf /tmp/ccache.tar.zst -C / tmp/ccache
+    - echo "Uploading ccache ($(du -h /tmp/ccache.tar.zst | cut -f1))..."
+    - rclone copy /tmp/ccache.tar.zst "gdrive:${GDRIVE_CCACHE_PATH}/" -P --stats 30s
+    - echo "ccache uploaded."
+
+  rom_artifacts:
+    path: "/tmp/rom/out/target/product/${DEVICE}/lineage-*.zip"
+    type: application/zip
