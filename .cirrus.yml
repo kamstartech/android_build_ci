@@ -1,4 +1,5 @@
 env:
+  RCLONE_CONFIG: ENCRYPTED[9cc09e310f09dabf184b5de1a8739fb1af38f2ede557d4aea7fb34e2a525b0719b13efc367d61e418c8bf74e58ffd6b2]
   # Encrypted secrets (set via Cirrus CI web UI):
   #   RCLONE_CONFIG  - base64-encoded rclone.conf with GDrive OAuth
   #   GH_TOKEN       - GitHub token for creating releases (optional)
